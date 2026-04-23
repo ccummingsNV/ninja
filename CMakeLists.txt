@@ -173,6 +173,7 @@ if(WIN32)
 	# and std::max(), which both might be used in sources. Avoid compile
 	# errors by telling windows.h to not define those two.
 	add_compile_definitions(NOMINMAX)
+	target_link_libraries(libninja PUBLIC advapi32)
 else()
 	target_sources(libninja PRIVATE
 		src/jobserver-posix.cc

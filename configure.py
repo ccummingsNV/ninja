@@ -408,7 +408,7 @@ elif platform.is_solaris():
 elif platform.is_aix():
     cflags.remove('-fvisibility=hidden')
 elif platform.is_msvc():
-    pass
+    libs.append('advapi32.lib')
 else:
     if options.profile == 'gmon':
         cflags.append('-pg')
