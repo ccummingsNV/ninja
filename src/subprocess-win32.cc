@@ -44,11 +44,24 @@ HANDLE Subprocess::SetupPipe(HANDLE ioport) {
   snprintf(pipe_name, sizeof(pipe_name),
            "\\\\.\\pipe\\ninja_pid%lu_sp%p", GetCurrentProcessId(), this);
 
+  SECURITY_DESCRIPTOR security_descriptor;
+  if (!InitializeSecurityDescriptor(&security_descriptor,
+                                    SECURITY_DESCRIPTOR_REVISION))
+    Win32Fatal("InitializeSecurityDescriptor");
+  if (!SetSecurityDescriptorDacl(&security_descriptor, TRUE, NULL, FALSE))
+    Win32Fatal("SetSecurityDescriptorDacl");
+
+  SECURITY_ATTRIBUTES security_attributes;
+  memset(&security_attributes, 0, sizeof(security_attributes));
+  security_attributes.nLength = sizeof(security_attributes);
+  security_attributes.lpSecurityDescriptor = &security_descriptor;
+  security_attributes.bInheritHandle = FALSE;
+
   pipe_ = ::CreateNamedPipeA(pipe_name,
                              PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
                              PIPE_TYPE_BYTE,
                              PIPE_UNLIMITED_INSTANCES,
-                             0, 0, INFINITE, NULL);
+                             0, 0, INFINITE, &security_attributes);
   if (pipe_ == INVALID_HANDLE_VALUE)
     Win32Fatal("CreateNamedPipe");
 
@@ -64,6 +77,8 @@ HANDLE Subprocess::SetupPipe(HANDLE ioport) {
   // Get the write end of the pipe as a handle inheritable across processes.
   HANDLE output_write_handle =
       CreateFileA(pipe_name, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+  if (output_write_handle == INVALID_HANDLE_VALUE)
+    Win32Fatal("CreateFileA");
   HANDLE output_write_child;
   if (!DuplicateHandle(GetCurrentProcess(), output_write_handle,
                        GetCurrentProcess(), &output_write_child,
